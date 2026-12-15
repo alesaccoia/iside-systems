@@ -86,9 +86,31 @@ textarea{resize:none;height:4.6em}
 .turn{border-color:transparent;padding-left:0;padding-right:0}
 .turn:hover{background:none;color:var(--dim)}
 .status{min-height:1.55em;color:var(--dim)}
-.legal{margin-top:auto;color:var(--dim);font-size:2.3cqw;line-height:1.6}
+.legal{margin-top:auto;color:var(--dim);font-size:2.3cqw;line-height:1.6;background:none;border:0;padding:0;cursor:pointer;text-align:center}
+.legal:hover{color:var(--ink)}
+.more{display:block;margin-top:.5em;letter-spacing:.16em;text-transform:uppercase;font-size:2cqw;color:var(--gold)}
 
-@media (prefers-reduced-motion:reduce){.card{transition:none}.card.nudge{animation:none}}
+/* billing details, enlarged: the panel grows out of the small print at the foot of the card */
+.bill{position:absolute;inset:5.2cqw;z-index:1;background:var(--paper);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;font-size:4.6cqw;line-height:1.4;
+  transform-origin:50% 94%;transform:scale(.12,.04);opacity:0;visibility:hidden;
+  transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .3s ease,visibility 0s .55s}
+.bill.open{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.bill>*{opacity:0;transform:translateY(3cqw)}
+.bill.open>*{opacity:1;transform:none;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1);
+  transition-delay:calc(.18s + var(--i,0)*.06s)}
+.bill>:nth-child(2){--i:1}.bill>:nth-child(3){--i:2}.bill>:nth-child(4){--i:3}.bill>:nth-child(5){--i:4}
+.bill>:nth-child(6){--i:5}.bill>:nth-child(7){--i:6}.bill>:nth-child(8){--i:7}.bill>:nth-child(9){--i:8}.bill>:nth-child(10){--i:9}
+.bill .tag{color:var(--dim);font-size:2.6cqw;letter-spacing:.2em;text-transform:uppercase;margin-top:5cqw}
+.bill .tag:first-child{margin-top:0;color:var(--gold)}
+.bill .name{font-size:6.4cqw;margin:1cqw 0}
+.bill .vat{font-size:7.6cqw;letter-spacing:.04em}
+.bill .sdi{font-size:12cqw;letter-spacing:.12em;margin-right:-.12em;line-height:1.15}
+.bill .pec{font-size:4.8cqw}
+.bill .turn{margin-top:6cqw}
+
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card.nudge{animation:none}
+  .bill,.bill.open>*{transition:none}}
 </style>
 </head>
 <body>
@@ -119,8 +141,21 @@ textarea{resize:none;height:4.6em}
       <p class="status" role="status" aria-live="polite"></p>
     </form>
 
-    <p class="legal">Alessandro Saccoia · Iside Systems SRLS<br>Via Tortona 12, 20144 Milano<br>
-      VAT IT14733480967 · SDI KRRH6B9 · <a href="mailto:iside.systems.srls@pec.it">PEC</a></p>
+    <button class="legal" id="legal" type="button" aria-haspopup="dialog" aria-controls="bill">Alessandro Saccoia · Iside Systems SRLS<br>Via Tortona 12, 20144 Milano<br>
+      VAT IT14733480967 · SDI KRRH6B9 · PEC<span class="more">Tap to enlarge</span></button>
+
+    <div class="bill" id="bill" role="dialog" aria-label="Billing details" inert>
+      <p class="tag">Billing details</p>
+      <p class="name">Iside Systems SRLS</p>
+      <p>Via Tortona 12<br>20144 Milano, Italy</p>
+      <p class="tag">VAT</p>
+      <p class="vat">IT14733480967</p>
+      <p class="tag">SDI code</p>
+      <p class="sdi">KRRH6B9</p>
+      <p class="tag">PEC</p>
+      <p class="pec"><a href="mailto:iside.systems.srls@pec.it">iside.systems.srls@pec.it</a></p>
+      <button class="turn" id="bill-close" type="button">Close</button>
+    </div>
   </section>
 </main>
 
@@ -136,13 +171,30 @@ textarea{resize:none;height:4.6em}
   function flip(toBack) {
     card.classList.remove("nudge");
     card.style.removeProperty("--rx"); card.style.removeProperty("--ry");
+    if (!toBack && bill.classList.contains("open")) showBill(false);
     card.classList.toggle("flipped", toBack);
     back.inert = !toBack; front.inert = toBack;
     setTimeout(function () { (toBack ? turn : front).focus({ preventScroll: true }); }, reduce ? 0 : 500);
   }
   front.addEventListener("click", function () { flip(true); });
   turn.addEventListener("click", function () { flip(false); });
-  addEventListener("keydown", function (e) { if (e.key === "Escape" && card.classList.contains("flipped")) flip(false); });
+
+  // the small print at the foot of the back opens the billing details at reading size
+  var bill = document.getElementById("bill"), legal = document.getElementById("legal"),
+      billClose = document.getElementById("bill-close");
+  function showBill(open) {
+    bill.classList.toggle("open", open);
+    bill.inert = !open;
+    Array.prototype.forEach.call(back.children, function (el) { if (el !== bill) el.inert = open; });
+    (open ? billClose : legal).focus({ preventScroll: true });
+  }
+  legal.addEventListener("click", function () { showBill(true); });
+  billClose.addEventListener("click", function () { showBill(false); });
+  addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (bill.classList.contains("open")) showBill(false);
+    else if (card.classList.contains("flipped")) flip(false);
+  });
 
   // the front leans a few degrees toward the pointer; touch screens get one small nudge instead
   if (fine && !reduce) {
